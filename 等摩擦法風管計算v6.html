@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>等摩擦法風管計算器 v6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E9EDF0; --panel:#F8FAFB; --ink:#1B2630; --muted:#5B6A77; --line:#C9D2D9;
+  --accent:#1F5F8B; --accent-soft:#D8E6F0; --steel:#9AA8B3; --warn:#A8321F; --row:#EEF2F5;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#141A1F; --panel:#1C242B; --ink:#E4EAEE; --muted:#93A2AE; --line:#33414C;
+    --accent:#6FB0DE; --accent-soft:#223646; --steel:#5E6E7A; --warn:#F08A76; --row:#212B33;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#141A1F; --panel:#1C242B; --ink:#E4EAEE; --muted:#93A2AE; --line:#33414C;
+  --accent:#6FB0DE; --accent-soft:#223646; --steel:#5E6E7A; --warn:#F08A76; --row:#212B33;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6}
+.num{font-family:"Barlow Semi Condensed","Noto Sans TC",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.page{max-width:1180px;margin:0 auto;padding:24px 20px 48px;display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+header{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:10px}
+h1{font-size:1.45rem;margin:0;font-weight:700}
+header p{margin:0;color:var(--muted);font-size:.85rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px}
+aside.panel{position:sticky;top:calc(16px + env(safe-area-inset-top,0px))}
+label.f{display:block;font-weight:700;font-size:.92rem;margin-bottom:6px}
+.field{margin-bottom:22px}
+.inwrap{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:5px;background:var(--bg);overflow:hidden}
+.inwrap:focus-within{border-color:var(--accent)}
+.inwrap input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);padding:10px 12px;font-size:1.6rem;font-weight:600;outline:none}
+.inwrap span{padding:0 12px;display:flex;align-items:center;color:var(--muted);font-size:.85rem;border-left:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:4px;padding:4px 10px;font-size:.9rem;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+.chips button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{color:var(--muted);font-size:.8rem;margin:6px 0 0}
+.err{color:var(--warn);font-size:.85rem;min-height:1.3em;margin:0}
+.summary{border-top:1px solid var(--line);padding-top:14px;font-size:.88rem;color:var(--muted)}
+.summary b{color:var(--ink);font-size:1.05rem}
+
+main{display:flex;flex-direction:column;gap:20px;min-width:0}
+h2{font-size:1.1rem;margin:0 0 4px}
+.sub{color:var(--muted);font-size:.82rem;margin:0 0 14px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{padding:10px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+thead th{font-size:.78rem;color:var(--muted);font-weight:500;border-bottom:2px solid var(--ink)}
+thead tr.grp th{border-bottom:1px solid var(--line);font-weight:700;color:var(--ink);font-size:.82rem}
+th.g2,td.g2{background:var(--row)}
+td .big{font-size:1.25rem;font-weight:700}
+td .sm{display:block;color:var(--muted);font-size:.8rem}
+.shape{width:64px;height:44px;display:block}
+.shape rect,.shape circle{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+.typ{font-weight:700;white-space:nowrap}
+.bad{color:var(--warn);font-weight:700}
+
+details{background:var(--panel);border:1px solid var(--line);border-radius:6px}
+summary{cursor:pointer;padding:14px 20px;font-weight:700;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"＋";color:var(--muted)}
+details[open] summary::after{content:"－"}
+.dbody{padding:0 20px 20px}
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.cgrid .inwrap input{font-size:1.15rem}
+.or{color:var(--muted);font-size:.82rem;margin:0 0 10px}
+.cres{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.cres div{border-left:3px solid var(--accent);padding:4px 10px}
+.cres small{display:block;color:var(--muted);font-size:.78rem}
+.cres b{font-size:1.25rem}
+tr.hit td{background:var(--accent-soft);font-weight:700}
+footer{grid-column:1/-1;color:var(--muted);font-size:.78rem;border-top:1px solid var(--line);padding-top:10px}
+
+@media (max-width:860px){
+  .page{grid-template-columns:1fr;padding:16px 14px 40px}
+  aside.panel{position:static}
+  .cgrid,.cres{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>等摩擦法風管計算</h1>
+    <p>輸入即時計算・矩形換算採 Huebscher 當量直徑</p>
+  </header>
+
+  <aside class="panel" aria-label="設計條件">
+    <div class="field">
+      <label class="f" for="pressureDrop">設定壓損</label>
+      <div class="inwrap"><input class="num" id="pressureDrop" type="number" inputmode="decimal" min="0.05" step="0.05" value="1.0"><span>Pa/m</span></div>
+      <div class="chips" id="pdChips" role="group" aria-label="常用壓損">
+        <button type="button" data-v="0.5">0.5</button>
+        <button type="button" data-v="0.8">0.8</button>
+        <button type="button" data-v="1.0">1.0</button>
+        <button type="button" data-v="1.5">1.5</button>
+        <button type="button" data-v="2.0">2.0</button>
+      </div>
+    </div>
+    <div class="field">
+      <label class="f" for="airflow">風量</label>
+      <div class="inwrap"><input class="num" id="airflow" type="number" inputmode="decimal" min="1" step="100" value="61200"><span>CMH</span></div>
+      <p class="hint" id="cmsHint"></p>
+    </div>
+    <div class="field">
+      <label class="f" for="velocity">自訂風速（選填）</label>
+      <div class="inwrap"><input class="num" id="velocity" type="number" inputmode="decimal" min="0.1" step="0.5" placeholder="—"><span>m/s</span></div>
+      <div class="chips" id="vChips" role="group" aria-label="常用風速">
+        <button type="button" data-v="4">4</button>
+        <button type="button" data-v="6">6</button>
+        <button type="button" data-v="8">8</button>
+        <button type="button" data-v="10">10</button>
+        <button type="button" data-v="12">12</button>
+      </div>
+      <p class="hint">填入後另列「依自訂風速」管徑，並檢核壓損是否超過設定值。</p>
+    </div>
+    <p class="err" id="err" role="alert"></p>
+    <div class="summary" id="summary"></div>
+  </aside>
+
+  <main>
+    <section class="panel">
+      <h2>推薦管徑</h2>
+      <p class="sub">取整規則：圓管取標準管徑表中不小於計算值者；矩形長、短邊各自無條件進位至 50 mm 倍數。取整後的實際壓損皆不大於設定值。</p>
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr class="grp"><th colspan="2"></th><th colspan="2">計算值</th><th colspan="3" class="g2">取整值</th></tr>
+            <tr><th>斷面</th><th>形式</th><th>尺寸 (mm)</th><th>風速 (m/s)</th><th class="g2">尺寸 (mm)</th><th class="g2">風速 (m/s)</th><th class="g2">實際壓損 (Pa/m)</th></tr>
+          </thead>
+          <tbody id="recBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="velBox" hidden>
+      <h2>依自訂風速</h2>
+      <p class="sub" id="velSub"></p>
+      <div class="tbl">
+        <table>
+          <thead>
+            <tr class="grp"><th colspan="2"></th><th>計算值</th><th colspan="3" class="g2">取整值</th></tr>
+            <tr><th>斷面</th><th>形式</th><th>尺寸 (mm)</th><th class="g2">尺寸 (mm)</th><th class="g2">風速 (m/s)</th><th class="g2">實際壓損 (Pa/m)</th></tr>
+          </thead>
+          <tbody id="velBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <details id="customBox" open>
+      <summary>自訂尺寸檢核</summary>
+      <div class="dbody">
+        <p class="or">輸入圓管直徑，或矩形長、短邊（有填圓管直徑時以圓管為準）。沿用左側風量。</p>
+        <div class="cgrid">
+          <div><label class="f" for="customDiameter">圓管直徑</label><div class="inwrap"><input class="num" id="customDiameter" type="number" inputmode="decimal" min="0"><span>mm</span></div></div>
+          <div><label class="f" for="customWidth">矩形長邊</label><div class="inwrap"><input class="num" id="customWidth" type="number" inputmode="decimal" min="0"><span>mm</span></div></div>
+          <div><label class="f" for="customHeight">矩形短邊</label><div class="inwrap"><input class="num" id="customHeight" type="number" inputmode="decimal" min="0"><span>mm</span></div></div>
+        </div>
+        <div class="cres">
+          <div><small>風速 (m/s)</small><b class="num" id="cVel">—</b></div>
+          <div><small>長寬比</small><b class="num" id="cRatio">—</b></div>
+          <div><small>實際壓損 (Pa/m)</small><b class="num" id="cDp">—</b></div>
+        </div>
+      </div>
+    </details>
+
+    <details id="tableBox">
+      <summary>標準圓管風速換算表</summary>
+      <div class="dbody tbl">
+        <table style="min-width:360px">
+          <thead><tr><th>直徑 (mm)</th><th>風速 (m/s)</th><th>壓損 (Pa/m)</th></tr></thead>
+          <tbody id="stdBody"></tbody>
+        </table>
+        <p class="hint">反白列為推薦取整管徑。</p>
+      </div>
+    </details>
+  </main>
+
+  <footer>計算參數：空氣密度 1.204 kg/m³、黏滯係數 1.8×10⁻⁵ Pa·s、管壁粗糙度 0.09 mm；摩擦係數採 Swamee–Jain 式。計算結果僅供設計參考，請經人工審查後使用。</footer>
+</div>
+
+<script>
+const airDensity = 1.204, airViscosity = 1.8e-5, roughness = 0.09;
+const standardDiameters = [75,100,125,150,175,200,225,250,275,300,350,400,450,500,600,700,800,900,1000,1200,1400,1600,1800];
+const RATIOS = [1,2,3,4];
+const $ = id => document.getElementById(id);
+
+function dpPerMeter(D, V){
+  const Re = (V*D*airDensity)/airViscosity;
+  const rM = roughness/1000;
+  const f = 0.25/Math.pow(Math.log10(rM/(3.7*D) + 5.74/Math.pow(Re,0.9)),2);
+  return f*airDensity*V*V/(2*D);
+}
+function dpRound(Q, Dm){ const V = Q/(Math.PI*Dm*Dm/4); return dpPerMeter(Dm, V); }
+function calcDiameter(Q, F){
+  let D = 0.5;
+  for(let i=0;i<40;i++){
+    const V = Q/(Math.PI*D*D/4);
+    D = D*Math.pow(dpPerMeter(D,V)/F,0.2);
+  }
+  return D;
+}
+// Huebscher：De = 1.30 (ab)^0.625 / (a+b)^0.25
+function deRect(a_mm, b_mm){ return 1.30*Math.pow(a_mm*b_mm,0.625)/Math.pow(a_mm+b_mm,0.25); }
+function rectSides(De_mm, r){
+  const K = 1.30*(Math.pow(r,0.625)/Math.pow(r+1,0.25));
+  const b = De_mm/K;
+  return {a:b*r, b:b};
+}
+const ceil50 = x => Math.ceil(x/50)*50;
+const f2 = x => x.toFixed(2);
+const fmt = x => Math.round(x).toLocaleString('en-US');
+
+function shapeSVG(kind, a, b){
+  if(kind==='circle') return `<svg class="shape" viewBox="0 0 64 44" aria-hidden="true"><circle cx="32" cy="22" r="18"/></svg>`;
+  const maxW=58, maxH=38, s=Math.min(maxW/a, maxH/b);
+  const w=a*s, h=b*s;
+  return `<svg class="shape" viewBox="0 0 64 44" aria-hidden="true"><rect x="${(64-w)/2}" y="${(44-h)/2}" width="${w}" height="${h}"/></svg>`;
+}
+
+function readInputs(){
+  const F = parseFloat($('pressureDrop').value);
+  const cmh = parseFloat($('airflow').value);
+  return {F, cmh};
+}
+function syncChips(F){
+  document.querySelectorAll('#pdChips button').forEach(b=>{
+    b.setAttribute('aria-pressed', Math.abs(parseFloat(b.dataset.v)-F)<1e-9 ? 'true':'false');
+  });
+}
+
+function compute(){
+  const {F, cmh} = readInputs();
+  syncChips(F);
+  if(!(F>0) || !(cmh>0)){
+    $('err').textContent = !(cmh>0) ? '請輸入大於 0 的風量。' : '請輸入大於 0 的設定壓損。';
+    $('recBody').innerHTML = ''; $('stdBody').innerHTML=''; $('summary').innerHTML=''; $('cmsHint').textContent='';
+    computeCustom(); computeVel(); return;
+  }
+  $('err').textContent = '';
+  const Q = cmh/3600;
+  $('cmsHint').textContent = `= ${Q.toFixed(3)} m³/s`;
+
+  const D = calcDiameter(Q, F);
+  const Dmm = D*1000;
+  const stdD = standardDiameters.find(d=>d>=Dmm);
+  const rows = [];
+
+  // 圓管
+  const vC = Q/(Math.PI*D*D/4);
+  let roundCells;
+  if(stdD){
+    const vS = Q/(Math.PI*Math.pow(stdD/1000,2)/4);
+    roundCells = `<td class="g2"><span class="big num">Ø${stdD}</span><span class="sm">${(stdD/25.4).toFixed(1)}"</span></td>
+      <td class="g2 num">${f2(vS)}</td><td class="g2 num">${f2(dpRound(Q, stdD/1000))}</td>`;
+  } else {
+    roundCells = `<td class="g2" colspan="3"><span class="sm">超出標準管徑表（最大 Ø1800），建議改用矩形管或分管。</span></td>`;
+  }
+  rows.push(`<tr><td>${shapeSVG('circle')}</td><td class="typ">圓管</td>
+    <td><span class="big num">Ø${fmt(Dmm)}</span><span class="sm">${Math.ceil(Dmm/25.4)}"</span></td>
+    <td class="num">${f2(vC)}</td>${roundCells}</tr>`);
+
+  // 矩形
+  RATIOS.forEach(r=>{
+    const s = rectSides(Dmm, r);
+    const vCalc = Q/((s.a/1000)*(s.b/1000));
+    const A = ceil50(s.a), B = ceil50(s.b);
+    const vR = Q/((A/1000)*(B/1000));
+    const De = deRect(A,B)/1000;
+    const realR = A/B;
+    const rNote = Math.abs(realR-r)>0.005 ? `<span class="sm">實際 1:${realR.toFixed(2)}</span>` : '';
+    rows.push(`<tr><td>${shapeSVG('rect', s.a, s.b)}</td><td class="typ">矩形 1:${r}</td>
+      <td><span class="big num">${fmt(s.a)} × ${fmt(s.b)}</span><span class="sm">De ${fmt(Dmm)}</span></td>
+      <td class="num">${f2(vCalc)}</td>
+      <td class="g2"><span class="big num">${A} × ${B}</span>${rNote}</td>
+      <td class="g2 num">${f2(vR)}</td>
+      <td class="g2 num">${f2(dpRound(Q, De))}</td></tr>`);
+  });
+  $('recBody').innerHTML = rows.join('');
+
+  $('summary').innerHTML = `風量 <b class="num">${fmt(cmh)}</b> CMH、設定壓損 <b class="num">${F}</b> Pa/m<br>
+    計算圓管 <b class="num">Ø${fmt(Dmm)}</b> mm，風速 <b class="num">${f2(vC)}</b> m/s`;
+
+  // 換算表
+  $('stdBody').innerHTML = standardDiameters.map(d=>{
+    const v = Q/(Math.PI*Math.pow(d/1000,2)/4);
+    return `<tr class="${d===stdD?'hit':''}"><td class="num">${d}</td><td class="num">${f2(v)}</td><td class="num">${f2(dpRound(Q,d/1000))}</td></tr>`;
+  }).join('');
+
+  computeCustom();
+  computeVel();
+}
+
+function computeVel(){
+  const V = parseFloat($('velocity').value);
+  const {F, cmh} = readInputs();
+  document.querySelectorAll('#vChips button').forEach(b=>{
+    b.setAttribute('aria-pressed', Math.abs(parseFloat(b.dataset.v)-V)<1e-9 ? 'true':'false');
+  });
+  const box = $('velBox');
+  if(!(V>0) || !(cmh>0)){ box.hidden = true; return; }
+  box.hidden = false;
+  const Q = cmh/3600, A = Q/V, hasF = F>0;
+  const dpCell = dp => { const over = hasF && dp>F+1e-9; return `<td class="g2 num${over?' bad':''}">${f2(dp)}${over?'（超過）':''}</td>`; };
+  const rows = [];
+  const Dmm = Math.sqrt(4*A/Math.PI)*1000;
+  const stdD = standardDiameters.find(d=>d>=Dmm);
+  let rc;
+  if(stdD){
+    const vS = Q/(Math.PI*Math.pow(stdD/1000,2)/4);
+    rc = `<td class="g2"><span class="big num">Ø${stdD}</span><span class="sm">${(stdD/25.4).toFixed(1)}"</span></td><td class="g2 num">${f2(vS)}</td>${dpCell(dpRound(Q, stdD/1000))}`;
+  } else {
+    rc = `<td class="g2" colspan="3"><span class="sm">超出標準管徑表（最大 Ø1800），建議改用矩形管或分管。</span></td>`;
+  }
+  rows.push(`<tr><td>${shapeSVG('circle')}</td><td class="typ">圓管</td><td><span class="big num">Ø${fmt(Dmm)}</span></td>${rc}</tr>`);
+  RATIOS.forEach(r=>{
+    const b = Math.sqrt(A/r)*1000, a = b*r;
+    const Aa = ceil50(a), Bb = ceil50(b);
+    const vR = Q/((Aa/1000)*(Bb/1000));
+    const realR = Aa/Bb;
+    const rNote = Math.abs(realR-r)>0.005 ? `<span class="sm">實際 1:${realR.toFixed(2)}</span>` : '';
+    rows.push(`<tr><td>${shapeSVG('rect', a, b)}</td><td class="typ">矩形 1:${r}</td>
+      <td><span class="big num">${fmt(a)} × ${fmt(b)}</span></td>
+      <td class="g2"><span class="big num">${Aa} × ${Bb}</span>${rNote}</td>
+      <td class="g2 num">${f2(vR)}</td>${dpCell(dpRound(Q, deRect(Aa,Bb)/1000))}</tr>`);
+  });
+  $('velBody').innerHTML = rows.join('');
+  $('velSub').textContent = `目標風速 ${V} m/s → 所需斷面積 ${A.toFixed(3)} m²。取整後風速不大於目標值；` + (hasF ? `壓損超過設定 ${F} Pa/m 者以紅字標示。` : '未設定壓損，不檢核。');
+}
+
+function computeCustom(){
+  const cmh = parseFloat($('airflow').value);
+  const Q = cmh>0 ? cmh/3600 : 0;
+  const d = parseFloat($('customDiameter').value);
+  const w = parseFloat($('customWidth').value);
+  const h = parseFloat($('customHeight').value);
+  let area=0, ratioHTML='—', De=0;
+  if(d>0){
+    area = Math.PI*Math.pow(d/1000,2)/4; ratioHTML='圓管'; De=d/1000;
+  } else if(w>0 && h>0){
+    area = (w/1000)*(h/1000);
+    const r = Math.max(w,h)/Math.min(w,h);
+    ratioHTML = r>4 ? `<span class="bad">1:${r.toFixed(2)}（超過 1:4）</span>` : `1:${r.toFixed(2)}`;
+    De = deRect(w,h)/1000;
+  }
+  const ok = area>0 && Q>0;
+  $('cVel').textContent = ok ? f2(Q/area) : '—';
+  $('cRatio').innerHTML = ratioHTML;
+  $('cDp').textContent = ok ? f2(dpRound(Q, De)) : '—';
+}
+
+['pressureDrop','airflow'].forEach(id=>$(id).addEventListener('input', compute));
+['customDiameter','customWidth','customHeight'].forEach(id=>$(id).addEventListener('input', computeCustom));
+$('velocity').addEventListener('input', computeVel);
+document.querySelectorAll('#vChips button').forEach(b=>b.addEventListener('click',()=>{
+  $('velocity').value = b.dataset.v; computeVel();
+}));
+document.querySelectorAll('#pdChips button').forEach(b=>b.addEventListener('click',()=>{
+  $('pressureDrop').value = b.dataset.v; compute();
+}));
+compute();
+</script>
+</body>
+</html>
